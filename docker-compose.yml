@@ -1,0 +1,202 @@
+version: '3.8'
+
+services:
+  user-db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    networks:
+      - ems-network
+
+  device-db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: device_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - device_db_data:/var/lib/postgresql/data
+    networks:
+      - ems-network
+
+  auth-db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
+    networks:
+      - ems-network
+
+  monitoring-db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: monitoring_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - monitoring_db_data:/var/lib/postgresql/data
+    networks:
+      - ems-network
+
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - ems-network
+
+  user-service:
+    build: ./user-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://user-db:5432/user_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "8081:8080"
+    depends_on:
+      - user-db
+    networks:
+      - ems-network
+
+  device-service:
+    build: ./device-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://device-db:5432/device_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      USER_SERVICE_URL: http://user-service:8080
+    ports:
+      - "8082:8080"
+    depends_on:
+      - device-db
+      - user-service
+    networks:
+      - ems-network
+
+  auth-service:
+    build: ./auth-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      USER_SERVICE_URL: http://user-service:8080
+      JWT_SECRET: mySecretKey12345678901234567890123456789012
+      JWT_EXPIRATION: 86400000
+    ports:
+      - "8083:8080"
+    depends_on:
+      - auth-db
+      - user-service
+    networks:
+      - ems-network
+
+  monitoring-service-1:
+    build: ./monitoring-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://monitoring-db:5432/monitoring_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_RABBITMQ_HOST: rabbitmq
+      QUEUE_NAME: monitoring_queue_1
+    ports:
+      - "8089:8080"
+    depends_on:
+      - monitoring-db
+      - rabbitmq
+    networks:
+      - ems-network
+
+  monitoring-service-2:
+    build: ./monitoring-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://monitoring-db:5432/monitoring_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_RABBITMQ_HOST: rabbitmq
+      QUEUE_NAME: monitoring_queue_2
+    ports:
+      - "8085:8080"
+    depends_on:
+      - monitoring-db
+      - rabbitmq
+    networks:
+      - ems-network
+
+  chat-service:
+    build: ./chat-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://user-db:5432/user_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8086:8080"
+    depends_on:
+      - user-db
+      - rabbitmq
+    networks:
+      - ems-network
+
+  communication-service:
+    build: ./communication-service
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8087:8080"
+    depends_on:
+      - rabbitmq
+    networks:
+      - ems-network
+
+  load-balancing-service:
+    build: ./load-balancing-service
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8088:8080"
+    depends_on:
+      - rabbitmq
+    networks:
+      - ems-network
+
+  simulator:
+    build: ./simulator
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      DEVICE_ID: 2
+    depends_on:
+      - rabbitmq
+    networks:
+      - ems-network
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8090:80"
+    restart: always
+    networks:
+      - ems-network
+
+networks:
+  ems-network:
+    driver: bridge
+
+volumes:
+  user_db_data:
+  device_db_data:
+  auth_db_data:
+  monitoring_db_data:

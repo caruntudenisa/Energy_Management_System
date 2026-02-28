@@ -1,0 +1,31 @@
+# Compiled class files
+**/target/
+**/*.class
+
+# Log files
+*.log
+
+# Package objects
+*.jar
+*.war
+*.ear
+
+# Node modules
+**/node_modules/
+**/dist/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker files (Optional, if you want to keep them local)
+# .env
+
+# Dependency directories
+.mvn/
+wrapper/
